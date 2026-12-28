@@ -140,6 +140,13 @@ canvas#wgraph{width:100%;height:240px;display:block}
 .netbox b{color:#c2410c}
 .netbox .netformula{font-weight:700}
 .netbox .netbreak{font-size:12px;color:var(--muted)}
+.netbox.deficit{background:#fef2f2;border:1px solid #fca5a5}
+.netbox.surplus{background:#f0fdf4;border:1px solid #86efac}
+.netbox.even{background:#f8fafc;border:1px solid #cbd5e1}
+.netbox .netresult{font-size:28px;font-weight:800;line-height:1.35;margin:4px 0}
+.netbox.deficit .netresult{color:#dc2626}
+.netbox.surplus .netresult{color:#15803d}
+.netbox.even .netresult{color:#475569}
 </style>
 </head>
 <body>
@@ -198,7 +205,7 @@ canvas#wgraph{width:100%;height:240px;display:block}
       </div>
       <div class="summary" style="margin-top:10px;grid-template-columns:repeat(2,1fr)">
         <div class="box"><b id="wkDit">–</b><span>平均 食事誘発性熱産生（概算）kcal/日</span></div>
-        <div class="box"><b id="wkNet">–</b><span>平均 差し引き kcal/日</span></div>
+        <div class="box"><b id="wkNet">–</b><span id="wkNetLabel">平均 赤字・黒字（基礎代謝込み）/日</span></div>
       </div>
     </div>
   </section>
@@ -256,6 +263,9 @@ canvas#wgraph{width:100%;height:240px;display:block}
       </div>
       <label>目標カロリーを手動で決める（空欄なら自動計算）</label>
       <input type="number" id="sManualKcal" placeholder="例 2400" inputmode="numeric">
+      <label>基礎代謝（kcal/日）</label>
+      <input type="number" id="sBmr" step="1" min="1" placeholder="例 1600" inputmode="numeric">
+      <p class="note">基礎代謝はスコアの下の赤字・黒字の差し引き表示に使うで。目標カロリーと栄養スコアには反映せえへん。</p>
       <button class="primary" id="sSave">設定を保存する</button>
       <p class="note" id="sCalc"></p>
     </div>
@@ -542,11 +552,12 @@ let recipeDraft=null;
 let exEditId=null;
 
 function normalize(d){
-  const base={settings:{height:"",weight:"",targetWeight:"",activity:33,goal:"keep",manualKcal:""},
+  const base={settings:{height:"",weight:"",targetWeight:"",activity:33,goal:"keep",manualKcal:"",bmr:1600},
           meals:{},weights:{},customFoods:[],freq:{},recent:[],recipes:[],exercises:{}};
   if(!d||typeof d!=="object")return base;
   const out=Object.assign(base,d);
   out.settings=Object.assign(base.settings,d.settings||{});
+  if(!(parseFloat(out.settings.bmr)>0))out.settings.bmr=1600;
   if(!out.meals||typeof out.meals!=="object")out.meals={};
   if(!out.weights||typeof out.weights!=="object")out.weights={};
   if(!Array.isArray(out.customFoods))out.customFoods=[];
@@ -640,6 +651,18 @@ function ditOf(date,meal){
   }
   return ditOfTotals(t);
 }
+/* 基礎代謝：既定1600kcal。差し引き表示のみに使い、目標・スコアには反映しない。 */
+function bmrKcal(){
+  const v=parseFloat(db.settings&&db.settings.bmr);
+  return v>0?Math.round(v):1600;
+}
+/* 差し引きの符号を赤字・黒字で表す。±50kcal以内はほぼトントン。 */
+function netLabel(net){
+  const n=Math.round(net);
+  if(Math.abs(n)<=50)return {cls:"even",text:"ほぼトントン（差し引き "+(n>0?"+":"")+n+" kcal）",color:"#475569"};
+  if(n<0)return {cls:"deficit",text:"赤字 "+Math.abs(n)+" kcal",color:"#dc2626"};
+  return {cls:"surplus",text:"黒字 "+n+" kcal",color:"#15803d"};
+}
 function scoreOf(date){
   const t=dayTotals(date),g=targets();
   if(t.count===0)return null;
@@ -704,14 +727,16 @@ function renderToday(){
   const left=g.kcal-t.kcal;
   $("kcalLeft").textContent=t.count===0?"目標 "+g.kcal+"kcal。まずは記録からやで":
     left>=0?"あと "+Math.round(left)+"kcal 食べられるで":"目標を "+Math.round(-left)+"kcal 超えとるで";
-  /* 差し引き：摂取 − 運動消費 − DIT概算（表示のみ、スコア・目標はそのまま） */
-  const dit=ditOfTotals(t),exKcalToday=exerciseTotals(curDate).kcal;
-  const net=Math.round(t.kcal)-Math.round(exKcalToday)-Math.round(dit);
+  /* 差し引き：摂取 − 基礎代謝 − 運動消費 − DIT概算（表示のみ、スコア・目標はそのまま） */
+  const dit=ditOfTotals(t),exKcalToday=exerciseTotals(curDate).kcal,bmr=bmrKcal();
+  const net=Math.round(t.kcal)-bmr-Math.round(exKcalToday)-Math.round(dit);
+  const nl=netLabel(net);
   const ditByMeal=MEALS.map(([key,label])=>label.replace("ごはん","")+" "+Math.round(ditOf(curDate,key))).join("・");
-  $("netBox").innerHTML='<div class="netbox"><div class="netformula">摂取 '+Math.round(t.kcal)+' − 運動 '+Math.round(exKcalToday)+
-    ' − 食事誘発性熱産生（概算）'+Math.round(dit)+' ＝ <b>差し引き '+net+' kcal</b></div>'+
+  $("netBox").innerHTML='<div class="netbox '+nl.cls+'"><div class="netformula">摂取 '+Math.round(t.kcal)+' − 基礎代謝 '+bmr+
+    ' − 運動 '+Math.round(exKcalToday)+' − 食事誘発性熱産生（概算）'+Math.round(dit)+' ＝ '+(net>0?"+":"")+net+' kcal</div>'+
+    '<div class="netresult">'+nl.text+'</div>'+
     (t.count>0?'<div class="netbreak">DIT内訳：'+ditByMeal+' kcal</div>':'')+
-    '<div class="netbreak">DITはたんぱく質25%・炭水化物7.5%・脂質1.5%で概算。表示だけで、目標とスコアには反映してへんで。</div></div>';
+    '<div class="netbreak">基礎代謝は設定で変えられるで。DITはたんぱく質25%・炭水化物7.5%・脂質1.5%で概算。表示だけで、目標とスコアには反映してへんで。</div></div>';
   const rows=[
     ["たんぱく質",t.p,g.protein,"protein"],["脂質",t.f,g.fat,"fat"],
     ["炭水化物",t.c,g.carb,"carb"],["食物繊維",t.fiber,g.fiber,"fiber"],["塩分",t.salt,g.salt,"salt"]
@@ -748,7 +773,7 @@ function renderToday(){
   let ks=0,ss=0,days=0,scDays=0,exDays=0,exMin=0,exKcal=0,ditSum=0,netSum=0;
   for(let i=0;i<7;i++){
     const dt=addDays(todayStr(),-i),tt=dayTotals(dt),s2=scoreOf(dt),ex=exerciseTotals(dt);
-    if(tt.count>0){ks+=tt.kcal;days++;const dDit=ditOfTotals(tt);ditSum+=dDit;netSum+=tt.kcal-ex.kcal-dDit;}
+    if(tt.count>0){ks+=tt.kcal;days++;const dDit=ditOfTotals(tt);ditSum+=dDit;netSum+=tt.kcal-bmrKcal()-ex.kcal-dDit;}
     if(s2){ss+=s2.total;scDays++;}
     if(ex.count>0){exDays++;exMin+=ex.minutes;exKcal+=ex.kcal;}
   }
@@ -759,7 +784,16 @@ function renderToday(){
   $("wkExTime").textContent=exMin?fmtMinutes(exMin):"–";
   $("wkExKcal").textContent=exKcal?Math.round(exKcal):"–";
   $("wkDit").textContent=days?Math.round(ditSum/days):"–";
-  $("wkNet").textContent=days?Math.round(netSum/days):"–";
+  if(days){
+    const avgNet=netSum/days,wl=netLabel(avgNet);
+    $("wkNet").textContent=wl.text.replace(" kcal","");
+    $("wkNet").style.color=wl.color;
+    $("wkNet").style.fontSize="17px";
+  }else{
+    $("wkNet").textContent="–";
+    $("wkNet").style.color="";
+    $("wkNet").style.fontSize="";
+  }
 }
 function copyYesterday(meal){
   const src=dayEntries(addDays(curDate,-1)).filter(e=>e.meal===meal);
@@ -1201,7 +1235,7 @@ function renderExercise(){
     '<div class="kc">'+(e.kcal>0?'-'+Math.round(e.kcal)+' kcal':'')+'</div></div>').join("")
     :'<div class="empty">まだ運動の記録が無いな。下のボタンから、運動名と時間・消費カロリーを入れてな。</div>';
   $("exerciseList").querySelectorAll("[data-exedit]").forEach(el=>el.onclick=()=>openExercise(el.dataset.exedit));
-  /* 差し引き（摂取−運動−DIT）はスコア表示の下のnetBoxに一本化 */
+  /* 差し引き（摂取−基礎代謝−運動−DIT）はスコア表示の下のnetBoxに一本化 */
   $("exerciseNet").innerHTML="";
 }
 function openExercise(id){
@@ -1349,6 +1383,7 @@ function renderSettings(){
   $("sHeight").value=s.height||"";$("sWeight").value=s.weight||latestWeight()||"";
   $("sTargetWeight").value=s.targetWeight||"";$("sActivity").value=String(s.activity||33);
   $("sManualKcal").value=s.manualKcal||"";
+  $("sBmr").value=bmrKcal();
   goalVal=s.goal||"keep";segSet("goalSeg",goalVal,"g");
   showCalc();
 }
@@ -1357,11 +1392,12 @@ function showCalc(){
   let bmi="";
   const h=parseFloat(s.height),w=parseFloat(s.weight)||latestWeight();
   if(h&&w)bmi="BMIは "+r1(w/Math.pow(h/100,2))+" やで。";
-  $("sCalc").textContent="目標は1日 "+g.kcal+"kcal（たんぱく質 "+g.protein+"g・脂質 "+g.fat+"g・炭水化物 "+g.carb+"g）。"+bmi;
+  $("sCalc").textContent="目標は1日 "+g.kcal+"kcal（たんぱく質 "+g.protein+"g・脂質 "+g.fat+"g・炭水化物 "+g.carb+"g）。基礎代謝は"+bmrKcal()+"kcalで差し引き表示に使うで。"+bmi;
 }
 $("sSave").onclick=()=>{
   db.settings={height:$("sHeight").value,weight:$("sWeight").value,targetWeight:$("sTargetWeight").value,
-    activity:parseFloat($("sActivity").value),goal:goalVal,manualKcal:$("sManualKcal").value};
+    activity:parseFloat($("sActivity").value),goal:goalVal,manualKcal:$("sManualKcal").value,
+    bmr:parseFloat($("sBmr").value)>0?Math.round(parseFloat($("sBmr").value)):1600};
   save();showCalc();renderToday();toast("設定を保存したで。ええやん");
 };
 
