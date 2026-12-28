@@ -87,6 +87,16 @@ canvas#wgraph{width:100%;height:240px;display:block}
 .note{font-size:12px;color:var(--muted);line-height:1.7}
 .toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:11px 18px;border-radius:999px;font-size:14px;z-index:50;display:none;max-width:90vw;text-align:center}
 .hidden{display:none!important}
+.badge{display:inline-block;background:#e8f5ee;color:var(--green);border:1px solid #bfe3d2;border-radius:999px;padding:1px 8px;font-size:11px;font-weight:700;margin-left:6px;vertical-align:2px}
+.badge.mine{background:var(--pinkbg);color:var(--pink);border-color:var(--pink2)}
+.ritem{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 2px;border-bottom:1px solid #fbeef2}
+.ritem .sub{color:var(--muted);font-size:12px;margin-top:2px}
+.ministep{display:flex;align-items:center;gap:6px;flex:none}
+.ministep button{width:34px;height:34px;border-radius:50%;border:1px solid var(--pink2);background:var(--pinkbg);font-size:17px;cursor:pointer}
+.ministep b{min-width:52px;text-align:center;font-size:14px}
+.rowbtns{display:flex;gap:8px;margin-top:10px}
+.rowbtns button{flex:1}
+.totalbox{background:var(--pinkbg);border:1px dashed var(--pink2);border-radius:14px;padding:12px 14px;margin-top:12px;font-size:14px;line-height:1.8}
 </style>
 </head>
 <body>
@@ -155,6 +165,16 @@ canvas#wgraph{width:100%;height:240px;display:block}
     <div class="card"><h2>記録一覧</h2><div id="wList"></div></div>
   </section>
 
+  <!-- レシピ -->
+  <section id="tab-recipe" class="hidden">
+    <div class="card">
+      <h2>レシピ</h2>
+      <p class="note">材料を組み合わせて名前を付けとくと、次から1人前単位で食事に一発追加できるで。材料は内蔵食品と自分の食品から選べる。</p>
+      <button class="addbtn" id="openRecipe">＋ レシピを作る</button>
+    </div>
+    <div id="recipeList"></div>
+  </section>
+
   <!-- 設定 -->
   <section id="tab-settings" class="hidden">
     <div class="card">
@@ -193,7 +213,7 @@ canvas#wgraph{width:100%;height:240px;display:block}
     </div>
     <div class="card">
       <h2>使い方</h2>
-      <p class="note">①「今日」タブで朝・昼・晩・間食に食べたものを足す<br>② 食品名で検索して、量を決めて追加。よく食べるものは「いつもの」から一発や<br>③ スコアとガネーシャの一言を見て、足りへんものを次の食事で補う<br>④ 体重は「体重」タブで記録。グラフで流れを見る<br><br>栄養価は目安やで。体調が気になるときは専門家に相談してな。</p>
+      <p class="note">①「今日」タブで朝・昼・晩・間食に食べたものを足す<br>② 食品名で検索して、量を決めて追加。よく食べるものは「いつもの」から一発や<br>③ スコアとガネーシャの一言を見て、足りへんものを次の食事で補う<br>④ 体重は「体重」タブで記録。グラフで流れを見る<br>⑤ よく作る料理は「レシピ」タブで材料を組み合わせて保存。自分の食品は設定タブから編集できる<br><br>栄養価は目安やで。体調が気になるときは専門家に相談してな。</p>
     </div>
   </section>
 </main>
@@ -201,6 +221,7 @@ canvas#wgraph{width:100%;height:240px;display:block}
 <nav class="tabs">
   <button data-tab="today" class="on"><span class="ic">🍽</span>今日</button>
   <button data-tab="weight"><span class="ic">⚖️</span>体重</button>
+  <button data-tab="recipe"><span class="ic">🍳</span>レシピ</button>
   <button data-tab="settings"><span class="ic">🎯</span>設定</button>
 </nav>
 
@@ -241,7 +262,7 @@ canvas#wgraph{width:100%;height:240px;display:block}
 <!-- 自作食品モーダル -->
 <div class="modal" id="customModal">
   <div class="sheet">
-    <h2><span>食品を登録</span><button class="close" data-close="customModal">×</button></h2>
+    <h2><span id="cTitle">食品を登録</span><button class="close" data-close="customModal">×</button></h2>
     <label>食品名</label><input type="text" id="cName" placeholder="例：いつものプロテイン">
     <label>1食分の目安</label><input type="text" id="cPortion" placeholder="例：1杯（30g）">
     <div class="grid2">
@@ -255,6 +276,26 @@ canvas#wgraph{width:100%;height:240px;display:block}
     <label>種類</label>
     <select id="cCat"><option value="other">その他</option><option value="veg">野菜系</option><option value="protein">たんぱく質系</option><option value="carb">炭水化物系</option><option value="sweet">おやつ・飲み物</option></select>
     <button class="primary" id="cSave">登録する</button>
+    <button class="copybtn hidden" id="cCancel">編集をキャンセルする</button>
+  </div>
+</div>
+
+<!-- レシピ作成・編集モーダル -->
+<div class="modal" id="recipeModal">
+  <div class="sheet">
+    <h2><span id="rTitle">レシピを作る</span><button class="close" data-close="recipeModal">×</button></h2>
+    <label>レシピ名</label><input type="text" id="rName" placeholder="例：鶏むね野菜炒め">
+    <label>何人前できる？</label>
+    <input type="number" id="rServings" step="0.5" min="0.5" max="20" value="1" inputmode="decimal">
+    <label>材料を検索して追加</label>
+    <input type="text" id="rSearch" placeholder="材料名で検索（例：鶏むね、キャベツ、卵）">
+    <div id="rResults"></div>
+    <label>材料（量は1食分の目安に対する倍率）</label>
+    <div id="rItems"></div>
+    <div class="totalbox" id="rTotals"></div>
+    <button class="primary" id="rSave">レシピを保存する</button>
+    <button class="copybtn" id="rCancel">キャンセルする</button>
+    <button class="danger hidden" id="rDelete">このレシピを削除する</button>
   </div>
 </div>
 
@@ -403,11 +444,31 @@ const $=id=>document.getElementById(id);
 let db=load();
 let curDate=todayStr();
 let addMeal="breakfast", qtyMeal="breakfast", qtyFood=null, qtyMult=1, editId=null, wRange=30;
+let editCustomName=null;
+let recipeDraft=null;
 
+function normalize(d){
+  const base={settings:{height:"",weight:"",targetWeight:"",activity:33,goal:"keep",manualKcal:""},
+          meals:{},weights:{},customFoods:[],freq:{},recent:[],recipes:[]};
+  if(!d||typeof d!=="object")return base;
+  const out=Object.assign(base,d);
+  out.settings=Object.assign(base.settings,d.settings||{});
+  if(!out.meals||typeof out.meals!=="object")out.meals={};
+  if(!out.weights||typeof out.weights!=="object")out.weights={};
+  if(!Array.isArray(out.customFoods))out.customFoods=[];
+  if(!out.freq||typeof out.freq!=="object")out.freq={};
+  if(!Array.isArray(out.recent))out.recent=[];
+  if(!Array.isArray(out.recipes))out.recipes=[];
+  out.recipes=out.recipes.filter(r=>r&&r.name&&Array.isArray(r.items)).map(r=>({
+    id:r.id||uid(),name:String(r.name),servings:parseFloat(r.servings)>0?parseFloat(r.servings):1,
+    items:r.items.filter(i=>i&&i.name).map(i=>({name:String(i.name),portion:i.portion||"1食分",
+      mult:parseFloat(i.mult)>0?parseFloat(i.mult):1,kcal:+i.kcal||0,p:+i.p||0,f:+i.f||0,c:+i.c||0,
+      fiber:+i.fiber||0,salt:+i.salt||0,cat:i.cat||"other"}))}));
+  return out;
+}
 function load(){
-  try{const d=JSON.parse(localStorage.getItem(KEY)); if(d&&d.settings) return d;}catch(e){}
-  return {settings:{height:"",weight:"",targetWeight:"",activity:33,goal:"keep",manualKcal:""},
-          meals:{},weights:{},customFoods:[],freq:{},recent:[]};
+  try{const d=JSON.parse(localStorage.getItem(KEY)); if(d&&d.settings) return normalize(d);}catch(e){}
+  return normalize(null);
 }
 function save(){localStorage.setItem(KEY,JSON.stringify(db));}
 function todayStr(){const d=new Date();return fmt(d);}
@@ -569,8 +630,29 @@ function norm(s){
 }
 function foodObj(a){return {name:a[0],portion:a[1],kcal:a[2],p:a[3],f:a[4],c:a[5],fiber:a[6],salt:a[7],cat:a[8]};}
 function findFood(name){const a=allFoods().find(x=>x[0]===name);return a?foodObj(a):null;}
+function isCustomFood(name){return db.customFoods.some(f=>f.name===name);}
+/* レシピ：材料は名前で現在の食品値を引き、無ければ保存時スナップショットを使う */
+function resolveItem(i){const f=findFood(i.name);return f||i;}
+function recipeTotals(items){
+  const t={kcal:0,p:0,f:0,c:0,fiber:0,salt:0};
+  for(const i of items){const f=resolveItem(i),m=parseFloat(i.mult)||1;
+    t.kcal+=f.kcal*m;t.p+=f.p*m;t.f+=f.f*m;t.c+=f.c*m;t.fiber+=f.fiber*m;t.salt+=f.salt*m;}
+  return t;
+}
+function recipeFood(r){
+  const sv=parseFloat(r.servings)>0?parseFloat(r.servings):1;
+  const t=recipeTotals(r.items);
+  const hasVeg=r.items.some(i=>resolveItem(i).cat==="veg");
+  return {name:r.name,portion:"1人前（レシピ・全"+sv+"人前）",kcal:Math.round(t.kcal/sv),
+    p:r1(t.p/sv),f:r1(t.f/sv),c:r1(t.c/sv),fiber:r1(t.fiber/sv),salt:r1(t.salt/sv),
+    cat:hasVeg?"veg":"other",isRecipe:true,recipeId:r.id,freqKey:"recipe:"+r.name};
+}
+function findRecipe(id){return db.recipes.find(r=>r.id===id)||null;}
+function mealByTime(){const h=new Date().getHours();return h<10?"breakfast":h<15?"lunch":h<22?"dinner":"snack";}
 function foodRow(f){
-  return '<div class="food" data-food="'+esc(f.name)+'"><div><div class="nm" style="font-weight:600">'+esc(f.name)+
+  const badge=f.isRecipe?'<span class="badge">レシピ</span>':(isCustomFood(f.name)?'<span class="badge mine">自分の食品</span>':"");
+  const attr=f.isRecipe?' data-recipe="'+esc(f.recipeId)+'"':' data-food="'+esc(f.name)+'"';
+  return '<div class="food"'+attr+'><div><div class="nm" style="font-weight:600">'+esc(f.name)+badge+
     '</div><div class="sub">'+esc(f.portion)+'｜P '+f.p+'g F '+f.f+'g C '+f.c+'g</div></div>'+
     '<div class="kc">'+f.kcal+' kcal</div></div>';
 }
@@ -578,25 +660,37 @@ function renderQuick(){
   const freq=Object.entries(db.freq).sort((a,b)=>b[1]-a[1]).slice(0,8).map(x=>x[0]);
   const recent=db.recent.filter(n=>!freq.includes(n)).slice(0,6);
   let html="";
+  const chip=n=>'<button class="chip" data-food="'+esc(n)+'">'+
+    esc(n.indexOf("recipe:")===0?"🍳 "+n.slice(7):n)+'</button>';
   if(freq.length)html+='<label>いつもの（よく食べるもの）</label><div class="chips">'+
-    freq.map(n=>'<button class="chip" data-food="'+esc(n)+'">'+esc(n)+'</button>').join("")+"</div>";
+    freq.map(chip).join("")+"</div>";
   if(recent.length)html+='<label>最近記録したもの</label><div class="chips">'+
-    recent.map(n=>'<button class="chip" data-food="'+esc(n)+'">'+esc(n)+'</button>').join("")+"</div>";
+    recent.map(chip).join("")+"</div>";
   if(!html)html='<p class="note">記録が貯まると、よく食べるものが「いつもの」に出てきて一発で追加できるようになるで。</p>';
   $("quickArea").innerHTML=html;
   bindFoodClicks($("quickArea"));
 }
 function renderResults(){
   const q=norm($("foodSearch").value);
-  const list=allFoods().map(foodObj).filter(f=>!q||norm(f.name).includes(q)).slice(0,60);
+  const recipes=db.recipes.map(recipeFood).filter(f=>!q||norm(f.name).includes(q));
+  const list=recipes.concat(allFoods().map(foodObj).filter(f=>!q||norm(f.name).includes(q))).slice(0,60);
   $("foodResults").innerHTML=(q?'<label>検索結果（'+list.length+'件）</label>':'<label>食品一覧</label>')+
     (list.length?list.map(foodRow).join(""):'<div class="empty">見つからへんな。下のボタンから自分で登録できるで。</div>');
   bindFoodClicks($("foodResults"));
 }
 function bindFoodClicks(root){
   root.querySelectorAll("[data-food]").forEach(el=>el.onclick=()=>{
-    const f=findFood(el.dataset.food);
+    const key=el.dataset.food;
+    if(key.indexOf("recipe:")===0){
+      const r=db.recipes.find(x=>x.name===key.slice(7));
+      if(r){openQty(recipeFood(r),addMeal,1,null);return;}
+    }
+    const f=findFood(key);
     if(f)openQty(f,addMeal,1,null);
+  });
+  root.querySelectorAll("[data-recipe]").forEach(el=>el.onclick=()=>{
+    const r=findRecipe(el.dataset.recipe);
+    if(r)openQty(recipeFood(r),addMeal,1,null);
   });
 }
 
@@ -650,8 +744,9 @@ $("qtySave").onclick=()=>{
   }else{
     db.meals[curDate].push({id:uid(),meal:qtyMeal,name:qtyFood.name,portion:qtyFood.portion,mult:qtyMult,
       kcal:qtyFood.kcal,p:qtyFood.p,f:qtyFood.f,c:qtyFood.c,fiber:qtyFood.fiber,salt:qtyFood.salt,cat:qtyFood.cat});
-    db.freq[qtyFood.name]=(db.freq[qtyFood.name]||0)+1;
-    db.recent=[qtyFood.name].concat(db.recent.filter(n=>n!==qtyFood.name)).slice(0,12);
+    const fk=qtyFood.freqKey||qtyFood.name;
+    db.freq[fk]=(db.freq[fk]||0)+1;
+    db.recent=[fk].concat(db.recent.filter(n=>n!==fk)).slice(0,12);
     toast(qtyFood.name+"を追加したで。ええやん");
   }
   save();closeModal("qtyModal");renderToday();
@@ -667,16 +762,48 @@ function openEdit(id){
   openQty({name:e.name,portion:e.portion,kcal:e.kcal,p:e.p,f:e.f,c:e.c,fiber:e.fiber,salt:e.salt,cat:e.cat},e.meal,e.mult,id);
 }
 
-/* 自作食品 */
-function openCustom(){closeModal("addModal");openModal("customModal");}
-$("openCustom").onclick=openCustom;
-$("openCustom2").onclick=openCustom;
+/* 自作食品（登録・編集） */
+function fillCustomForm(f){
+  $("cName").value=f?f.name:"";$("cPortion").value=f?f.portion:"";
+  $("cKcal").value=f?f.kcal:"";$("cP").value=f?f.p:"";$("cF").value=f?f.f:"";
+  $("cC").value=f?f.c:"";$("cFiber").value=f?f.fiber:"";$("cSalt").value=f?f.salt:"";
+  $("cCat").value=f?(f.cat||"other"):"other";
+}
+function openCustom(editName){
+  closeModal("addModal");
+  editCustomName=editName||null;
+  const f=editCustomName?db.customFoods.find(x=>x.name===editCustomName):null;
+  if(editCustomName&&!f)editCustomName=null;
+  fillCustomForm(f);
+  $("cTitle").textContent=editCustomName?"食品を編集":"食品を登録";
+  $("cSave").textContent=editCustomName?"変更を保存する":"登録する";
+  $("cCancel").classList.toggle("hidden",!editCustomName);
+  openModal("customModal");
+}
+$("openCustom").onclick=()=>openCustom();
+$("openCustom2").onclick=()=>openCustom();
+$("cCancel").onclick=()=>{editCustomName=null;closeModal("customModal");};
 $("cSave").onclick=()=>{
   const name=$("cName").value.trim(),kcal=parseFloat($("cKcal").value);
   if(!name||isNaN(kcal)){toast("食品名とカロリーは入れてな");return;}
   const f={name,portion:$("cPortion").value.trim()||"1食分",kcal,
     p:parseFloat($("cP").value)||0,f:parseFloat($("cF").value)||0,c:parseFloat($("cC").value)||0,
     fiber:parseFloat($("cFiber").value)||0,salt:parseFloat($("cSalt").value)||0,cat:$("cCat").value};
+  if(editCustomName){
+    const idx=db.customFoods.findIndex(x=>x.name===editCustomName);
+    if(name!==editCustomName&&db.customFoods.some(x=>x.name===name)){
+      toast("同じ名前の自分の食品がもうあるで");return;
+    }
+    if(idx>=0)db.customFoods[idx]=f;else db.customFoods.push(f);
+    if(name!==editCustomName){ /* いつもの/最近の名前も付け替える（過去の食事記録はそのまま） */
+      if(db.freq[editCustomName]){db.freq[name]=(db.freq[name]||0)+db.freq[editCustomName];delete db.freq[editCustomName];}
+      db.recent=db.recent.map(n=>n===editCustomName?name:n);
+    }
+    editCustomName=null;
+    save();closeModal("customModal");renderCustomList();renderRecipeList();
+    toast(name+"を更新したで。ええやん");
+    return;
+  }
   db.customFoods=db.customFoods.filter(x=>x.name!==name);
   db.customFoods.push(f);save();closeModal("customModal");renderCustomList();
   toast(name+"を登録したで");
@@ -684,9 +811,12 @@ $("cSave").onclick=()=>{
 };
 function renderCustomList(){
   $("customList").innerHTML=db.customFoods.length?db.customFoods.map(f=>
-    '<div class="wrow"><span>'+esc(f.name)+' <span class="note">'+esc(f.portion)+' / '+f.kcal+'kcal</span></span>'+
-    '<button data-delcustom="'+esc(f.name)+'">削除</button></div>').join("")
+    '<div class="wrow"><span>'+esc(f.name)+' <span class="note">'+esc(f.portion)+' / '+f.kcal+'kcal'+
+    '｜P '+f.p+'g F '+f.f+'g C '+f.c+'g</span></span>'+
+    '<span><button data-editcustom="'+esc(f.name)+'">編集</button>'+
+    '<button data-delcustom="'+esc(f.name)+'">削除</button></span></div>').join("")
     :'<div class="empty">まだ登録が無いな。いつものプロテインとか、よく食べるものを登録しとくと便利やで。</div>';
+  document.querySelectorAll("[data-editcustom]").forEach(b=>b.onclick=()=>openCustom(b.dataset.editcustom));
   document.querySelectorAll("[data-delcustom]").forEach(b=>b.onclick=()=>{
     if(!confirm(b.dataset.delcustom+"を削除してええ？"))return;
     db.customFoods=db.customFoods.filter(x=>x.name!==b.dataset.delcustom);
@@ -694,13 +824,124 @@ function renderCustomList(){
   });
 }
 
+/* レシピ */
+function renderRecipeList(){
+  const el=$("recipeList");if(!el)return;
+  el.innerHTML=db.recipes.length?db.recipes.map(r=>{
+    const f=recipeFood(r);
+    const ings=r.items.map(i=>esc(i.name)+"×"+i.mult).join("、");
+    return '<div class="card"><div class="mealhead"><h2>'+esc(r.name)+
+      '<span class="badge">レシピ</span></h2><span class="mealkcal">全'+r.servings+'人前</span></div>'+
+      '<p class="note">1人前 '+f.kcal+'kcal｜P '+f.p+'g F '+f.f+'g C '+f.c+'g 食物繊維 '+f.fiber+'g 塩分 '+f.salt+'g<br>材料：'+ings+'</p>'+
+      '<button class="addbtn" data-radd="'+esc(r.id)+'">＋ 食事に追加（1人前）</button>'+
+      '<div class="rowbtns"><button class="copybtn" data-redit="'+esc(r.id)+'">編集</button>'+
+      '<button class="copybtn" data-rdel="'+esc(r.id)+'">削除</button></div></div>';
+  }).join("")
+  :'<div class="card"><div class="empty">まだレシピが無いな。「＋ レシピを作る」から、よく作る料理の材料を組み合わせて保存してみてな。</div></div>';
+  el.querySelectorAll("[data-radd]").forEach(b=>b.onclick=()=>{
+    const r=findRecipe(b.dataset.radd);if(r)openQty(recipeFood(r),mealByTime(),1,null);
+  });
+  el.querySelectorAll("[data-redit]").forEach(b=>b.onclick=()=>openRecipe(b.dataset.redit));
+  el.querySelectorAll("[data-rdel]").forEach(b=>b.onclick=()=>{
+    const r=findRecipe(b.dataset.rdel);if(!r)return;
+    if(!confirm(r.name+"を削除してええ？"))return;
+    db.recipes=db.recipes.filter(x=>x.id!==r.id);
+    save();renderRecipeList();toast("レシピを削除したで");
+  });
+}
+function openRecipe(id){
+  const r=id?findRecipe(id):null;
+  recipeDraft=r?{id:r.id,name:r.name,servings:r.servings,
+      items:r.items.map(i=>Object.assign({},i))}
+    :{id:null,name:"",servings:1,items:[]};
+  $("rTitle").textContent=r?"レシピを編集":"レシピを作る";
+  $("rName").value=recipeDraft.name;
+  $("rServings").value=recipeDraft.servings;
+  $("rSearch").value="";
+  $("rDelete").classList.toggle("hidden",!r);
+  renderRecipeResults();renderRecipeDraft();
+  openModal("recipeModal");
+}
+$("openRecipe").onclick=()=>openRecipe(null);
+$("rCancel").onclick=()=>{recipeDraft=null;closeModal("recipeModal");};
+$("rSearch").addEventListener("input",renderRecipeResults);
+$("rServings").addEventListener("input",()=>{
+  if(recipeDraft)recipeDraft.servings=parseFloat($("rServings").value)||1;
+  renderRecipeTotals();
+});
+function renderRecipeResults(){
+  const q=norm($("rSearch").value);
+  const list=allFoods().map(foodObj).filter(f=>!q||norm(f.name).includes(q)).slice(0,q?30:12);
+  $("rResults").innerHTML='<label>材料候補（タップで追加）</label>'+
+    (list.length?list.map(foodRow).join(""):'<div class="empty">見つからへんな。自分の食品に登録しとくと材料に使えるで。</div>');
+  $("rResults").querySelectorAll("[data-food]").forEach(el=>el.onclick=()=>{
+    const f=findFood(el.dataset.food);if(!f||!recipeDraft)return;
+    recipeDraft.items.push({name:f.name,portion:f.portion,mult:1,kcal:f.kcal,p:f.p,f:f.f,c:f.c,
+      fiber:f.fiber,salt:f.salt,cat:f.cat});
+    renderRecipeDraft();
+    toast(f.name+"を材料に足したで");
+  });
+}
+function renderRecipeDraft(){
+  if(!recipeDraft)return;
+  $("rItems").innerHTML=recipeDraft.items.length?recipeDraft.items.map((i,idx)=>{
+    const f=resolveItem(i);
+    return '<div class="ritem"><div><div style="font-weight:600">'+esc(i.name)+'</div>'+
+      '<div class="sub">'+esc(f.portion)+'｜'+Math.round(f.kcal*i.mult)+'kcal</div></div>'+
+      '<div class="ministep"><button data-rminus="'+idx+'">−</button><b>×'+r1(i.mult)+'</b>'+
+      '<button data-rplus="'+idx+'">＋</button>'+
+      '<button data-rremove="'+idx+'" aria-label="材料を外す">×</button></div></div>';
+  }).join(""):'<div class="empty">材料がまだ無いな。上の検索から足してな。</div>';
+  $("rItems").querySelectorAll("[data-rminus]").forEach(b=>b.onclick=()=>{
+    const i=recipeDraft.items[+b.dataset.rminus];i.mult=Math.max(0.1,r1(i.mult-0.1));renderRecipeDraft();});
+  $("rItems").querySelectorAll("[data-rplus]").forEach(b=>b.onclick=()=>{
+    const i=recipeDraft.items[+b.dataset.rplus];i.mult=Math.min(10,r1(i.mult+0.1));renderRecipeDraft();});
+  $("rItems").querySelectorAll("[data-rremove]").forEach(b=>b.onclick=()=>{
+    recipeDraft.items.splice(+b.dataset.rremove,1);renderRecipeDraft();});
+  renderRecipeTotals();
+}
+function renderRecipeTotals(){
+  if(!recipeDraft)return;
+  const sv=parseFloat(recipeDraft.servings)>0?parseFloat(recipeDraft.servings):1;
+  const t=recipeTotals(recipeDraft.items);
+  const line=(label,d)=>label+" "+Math.round(t.kcal/d)+"kcal｜P "+r1(t.p/d)+"g F "+r1(t.f/d)+
+    "g C "+r1(t.c/d)+"g 食物繊維 "+r1(t.fiber/d)+"g 塩分 "+r1(t.salt/d)+"g";
+  $("rTotals").innerHTML=recipeDraft.items.length?
+    "<b>合計（全"+sv+"人前）：</b>"+line("",1)+"<br><b>1人前あたり：</b>"+line("",sv)
+    :"材料を足すと、ここに合計と1人前あたりの栄養が出るで。";
+}
+$("rSave").onclick=()=>{
+  if(!recipeDraft)return;
+  const name=$("rName").value.trim();
+  const sv=parseFloat($("rServings").value);
+  if(!name){toast("レシピ名を入れてな");return;}
+  if(!recipeDraft.items.length){toast("材料を1つ以上足してな");return;}
+  if(!(sv>0)){toast("何人前か入れてな");return;}
+  const rec={id:recipeDraft.id||uid(),name,servings:Math.min(20,sv),
+    items:recipeDraft.items.map(i=>Object.assign({},i))};
+  const idx=db.recipes.findIndex(r=>r.id===rec.id);
+  if(idx>=0)db.recipes[idx]=rec;else db.recipes.push(rec);
+  recipeDraft=null;
+  save();closeModal("recipeModal");renderRecipeList();
+  toast(name+"を保存したで。ええやん");
+};
+$("rDelete").onclick=()=>{
+  if(!recipeDraft||!recipeDraft.id)return;
+  const r=findRecipe(recipeDraft.id);if(!r)return;
+  if(!confirm(r.name+"を削除してええ？"))return;
+  db.recipes=db.recipes.filter(x=>x.id!==r.id);
+  recipeDraft=null;
+  save();closeModal("recipeModal");renderRecipeList();toast("レシピを削除したで");
+};
+
 /* 日付移動・タブ */
 $("prevDay").onclick=()=>{curDate=addDays(curDate,-1);renderToday();};
 $("nextDay").onclick=()=>{curDate=addDays(curDate,1);renderToday();};
 document.querySelectorAll("nav.tabs button").forEach(b=>b.onclick=()=>{
   document.querySelectorAll("nav.tabs button").forEach(x=>x.classList.toggle("on",x===b));
-  ["today","weight","settings"].forEach(t=>$("tab-"+t).classList.toggle("hidden",t!==b.dataset.tab));
+  ["today","weight","recipe","settings"].forEach(t=>$("tab-"+t).classList.toggle("hidden",t!==b.dataset.tab));
   if(b.dataset.tab==="weight")renderWeight();
+  if(b.dataset.tab==="recipe")renderRecipeList();
   if(b.dataset.tab==="settings"){renderSettings();renderCustomList();}
   window.scrollTo(0,0);
 });
@@ -825,8 +1066,8 @@ $("importFile").addEventListener("change",e=>{
       const d=JSON.parse(reader.result);
       if(!d||!d.settings||!d.meals)throw new Error("bad");
       if(!confirm("今のデータをバックアップの内容で置き換えてええ？"))return;
-      db=Object.assign({customFoods:[],freq:{},recent:[],weights:{}},d);
-      save();renderToday();renderWeight();renderSettings();renderCustomList();
+      db=normalize(d);
+      save();renderToday();renderWeight();renderSettings();renderCustomList();renderRecipeList();
       toast("復元したで。おかえりや");
     }catch(err){toast("読み込めへんかった。ファイルを確認してな");}
     e.target.value="";
@@ -837,6 +1078,7 @@ $("importFile").addEventListener("change",e=>{
 /* 初期描画 */
 renderToday();
 renderCustomList();
+renderRecipeList();
 </script>
 </body>
 </html>
