@@ -56,10 +56,11 @@ nav.tabs{position:fixed;left:0;right:0;bottom:0;background:rgba(255,255,255,.96)
 nav.tabs button{flex:1;background:none;border:none;padding:12px 0 10px;font-size:13px;color:var(--muted);cursor:pointer}
 nav.tabs button .ic{display:block;font-size:21px;margin-bottom:2px}
 nav.tabs button.on{color:var(--pink);font-weight:700}
-.modal{position:fixed;inset:0;background:rgba(61,43,51,.45);z-index:30;display:none;align-items:flex-end;justify-content:center}
+body.modal-open{overflow:hidden}
+.modal{position:fixed;inset:0;height:100vh;height:100dvh;background:rgba(61,43,51,.45);z-index:30;display:none;align-items:flex-end;justify-content:center;padding-top:calc(env(safe-area-inset-top) + 10px)}
 .modal.open{display:flex}
-.sheet{background:#fff;width:100%;max-width:720px;max-height:92vh;overflow:auto;border-radius:22px 22px 0 0;padding:18px 16px 28px}
-.sheet h2{display:flex;justify-content:space-between;align-items:center}
+.sheet{background:#fff;width:100%;max-width:720px;max-height:calc(100vh - env(safe-area-inset-top) - 10px);max-height:calc(100dvh - env(safe-area-inset-top) - 10px);min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;border-radius:22px 22px 0 0;padding:0 16px calc(28px + env(safe-area-inset-bottom))}
+.sheet h2{display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;background:#fff;z-index:2;margin:0 0 6px;padding:18px 0 10px}
 .close{background:#fbe3ea;border:none;width:34px;height:34px;border-radius:50%;font-size:17px;cursor:pointer}
 input[type=text],input[type=number],input[type=date],select{width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;font-size:16px;background:#fff;color:var(--ink)}
 label{font-size:13px;color:var(--muted);display:block;margin:12px 0 5px}
@@ -718,10 +719,21 @@ function bindFoodClicks(root){
 }
 
 /* モーダル */
-function openModal(id){$(id).classList.add("open");}
-function closeModal(id){$(id).classList.remove("open");}
+function openModal(id){
+  const m=$(id);m.classList.add("open");
+  document.body.classList.add("modal-open");
+  const sheet=m.querySelector(".sheet");if(sheet)sheet.scrollTop=0;
+}
+function closeModal(id){
+  $(id).classList.remove("open");
+  if(!document.querySelector(".modal.open"))document.body.classList.remove("modal-open");
+}
 document.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>closeModal(b.dataset.close));
-document.querySelectorAll(".modal").forEach(m=>m.addEventListener("click",e=>{if(e.target===m)m.classList.remove("open");}));
+document.querySelectorAll(".modal").forEach(m=>m.addEventListener("click",e=>{if(e.target===m)closeModal(m.id);}));
+/* キーボードが出ても入力欄がシート内に収まるよう、フォーカスした欄までスクロールする */
+document.querySelectorAll(".modal input,.modal select").forEach(el=>{
+  el.addEventListener("focus",()=>setTimeout(()=>el.scrollIntoView({block:"center",behavior:"smooth"}),300));
+});
 function segSet(segId,val,attr){
   document.querySelectorAll("#"+segId+" button").forEach(b=>b.classList.toggle("on",b.dataset[attr]===String(val)));
 }
