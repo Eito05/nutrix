@@ -101,6 +101,8 @@ canvas#wgraph{width:100%;height:240px;display:block}
 .rowbtns{display:flex;gap:8px;margin-top:10px}
 .rowbtns button{flex:1}
 .totalbox{background:var(--pinkbg);border:1px dashed var(--pink2);border-radius:14px;padding:12px 14px;margin-top:12px;font-size:14px;line-height:1.8}
+.exsummary{display:flex;justify-content:space-between;gap:10px;background:#e8f5ee;border:1px dashed #bfe3d2;border-radius:14px;padding:12px 14px;margin:10px 0;font-size:14px}
+.exsummary b{color:var(--green)}
 </style>
 </head>
 <body>
@@ -138,11 +140,24 @@ canvas#wgraph{width:100%;height:240px;display:block}
     </div>
     <div id="meals"></div>
     <div class="card">
+      <div class="mealhead"><h2>🏃 運動</h2><span class="mealkcal" id="exTotal"></span></div>
+      <div id="exerciseQuick"></div>
+      <div id="exerciseList"></div>
+      <div id="exerciseNet"></div>
+      <button class="addbtn" id="openExercise">＋ 運動を記録する</button>
+      <p class="note">運動の消費は記録と表示だけやで。目標カロリーと栄養スコアには反映してへん。</p>
+    </div>
+    <div class="card">
       <h2>週間サマリー（直近7日）</h2>
       <div class="summary">
         <div class="box"><b id="wkKcal">–</b><span>平均 kcal/日</span></div>
         <div class="box"><b id="wkScore">–</b><span>平均スコア</span></div>
         <div class="box"><b id="wkDays">–</b><span>記録した日数</span></div>
+      </div>
+      <div class="summary" style="margin-top:10px">
+        <div class="box"><b id="wkExDays">–</b><span>運動した日数</span></div>
+        <div class="box"><b id="wkExTime">–</b><span>運動 合計時間</span></div>
+        <div class="box"><b id="wkExKcal">–</b><span>運動 合計消費kcal</span></div>
       </div>
     </div>
   </section>
@@ -217,7 +232,7 @@ canvas#wgraph{width:100%;height:240px;display:block}
     </div>
     <div class="card">
       <h2>使い方</h2>
-      <p class="note">①「今日」タブで朝・昼・晩・間食に食べたものを足す<br>② 食品名で検索して、量を決めて追加。よく食べるものは「いつもの」から一発や<br>③ スコアとガネーシャの一言を見て、足りへんものを次の食事で補う<br>④ 体重は「体重」タブで記録。グラフで流れを見る<br>⑤ よく作る料理は「レシピ」タブで材料を組み合わせて保存。自分の食品は設定タブから編集できる<br><br>栄養価は目安やで。体調が気になるときは専門家に相談してな。</p>
+      <p class="note">①「今日」タブで朝・昼・晩・間食に食べたものを足す<br>② 食品名で検索して、量を決めて追加。よく食べるものは「いつもの」から一発や<br>③ スコアとガネーシャの一言を見て、足りへんものを次の食事で補う<br>④ 体重は「体重」タブで記録。グラフで流れを見る<br>⑤ よく作る料理は「レシピ」タブで材料を組み合わせて保存。自分の食品は設定タブから編集できる<br>⑥ 運動は「今日」タブの運動欄から記録できる。消費は表示だけで、目標とスコアには反映せえへん<br><br>栄養価は目安やで。体調が気になるときは専門家に相談してな。</p>
     </div>
   </section>
 </main>
@@ -302,13 +317,38 @@ canvas#wgraph{width:100%;height:240px;display:block}
   </div>
 </div>
 
+<!-- 運動記録モーダル -->
+<div class="modal" id="exerciseModal">
+  <div class="sheet">
+    <h2><span id="exTitle">運動を記録</span><button class="close" data-close="exerciseModal">×</button></h2>
+    <label for="exType">運動の種類</label>
+    <select id="exType"></select>
+    <div id="exCustomWrap" class="hidden">
+      <label for="exCustomName">運動名（自由入力）</label>
+      <input type="text" id="exCustomName" placeholder="例：バドミントン、ダンス">
+    </div>
+    <label>強度</label>
+    <div class="seg" id="exIntensitySeg">
+      <button data-i="light">軽い</button><button data-i="normal" class="on">普通</button><button data-i="hard">きつい</button>
+    </div>
+    <label for="exMinutes">時間（分）</label>
+    <input type="number" id="exMinutes" step="1" min="1" max="1440" value="60" inputmode="numeric" placeholder="例：60">
+    <div class="totalbox" id="exEstimate"></div>
+    <label for="exManualKcal">消費カロリーを手入力する（空欄なら推定値を使う）</label>
+    <input type="number" id="exManualKcal" step="1" min="0" inputmode="numeric" placeholder="空欄でOK">
+    <p class="note">推定は METs × 体重 × 時間 × 1.05 の目安やで。目標カロリーと栄養スコアには反映せえへん。</p>
+    <button class="primary" id="exSave">記録する</button>
+    <button class="danger hidden" id="exDelete">この記録を削除する</button>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 <script>
 "use strict";
 /* 内蔵食品: [名前, 基準量（数えられるものは1個/1本/1枚など自然な単位）, kcal, たんぱく質g, 脂質g, 炭水化物g, 食物繊維g, 塩分g, 種類] 栄養価は目安 */
 const FOODS=[
-["白ごはん","茶碗1杯（150g）",252,3.8,0.5,55.7,0.8,0,"carb"],
-["玄米ごはん","茶碗1杯（150g）",248,4.2,1.5,52,2.1,0,"carb"],
+["白ごはん","1合（炊き上がり約330g）",554,8.4,1.1,122.5,1.8,0,"carb"],
+["玄米ごはん","1合（炊き上がり約330g）",546,9.2,3.3,114.4,4.6,0,"carb"],
 ["おにぎり（鮭）","1個（110g）",190,4.5,1.2,38,0.6,1.1,"carb"],
 ["おにぎり（ツナマヨ）","1個（110g）",230,4,7,36,0.5,1.2,"carb"],
 ["食パン","6枚切り1枚（約60g）",158,5.6,2.6,28,1.4,0.7,"carb"],
@@ -461,16 +501,30 @@ const FOODS=[
 
 const KEY="nutrix-v1";
 const MEALS=[["breakfast","朝ごはん"],["lunch","昼ごはん"],["dinner","晩ごはん"],["snack","間食"]];
+/* 運動: [key, 名前, アイコン, METs(軽い/普通/きつい)] METsは目安 */
+const EXERCISES=[
+["climbing","クライミング／ボルダリング","🧗",5.8,8.0,10.0],
+["running","ランニング","🏃",7.0,9.8,12.3],
+["walking","ウォーキング","🚶",2.8,3.5,5.0],
+["strength","筋トレ","🏋️",3.5,5.0,6.0],
+["cycling","自転車","🚴",4.0,6.8,10.0],
+["swimming","水泳","🏊",5.8,8.3,10.0],
+["stretch","ストレッチ・ヨガ","🧘",2.3,3.0,4.0],
+["ball","球技","⚽",5.0,7.0,9.0],
+["other","その他","✨",3.0,5.0,7.0]
+];
+const EX_INTENSITY={light:["軽い",3],normal:["普通",4],hard:["きつい",5]};
 const $=id=>document.getElementById(id);
 let db=load();
 let curDate=todayStr();
 let addMeal="breakfast", qtyMeal="breakfast", qtyFood=null, qtyMult=1, editId=null, wRange=30;
 let editCustomName=null;
 let recipeDraft=null;
+let exEditId=null, exIntensity="normal";
 
 function normalize(d){
   const base={settings:{height:"",weight:"",targetWeight:"",activity:33,goal:"keep",manualKcal:""},
-          meals:{},weights:{},customFoods:[],freq:{},recent:[],recipes:[]};
+          meals:{},weights:{},customFoods:[],freq:{},recent:[],recipes:[],exercises:{}};
   if(!d||typeof d!=="object")return base;
   const out=Object.assign(base,d);
   out.settings=Object.assign(base.settings,d.settings||{});
@@ -480,6 +534,16 @@ function normalize(d){
   if(!out.freq||typeof out.freq!=="object")out.freq={};
   if(!Array.isArray(out.recent))out.recent=[];
   if(!Array.isArray(out.recipes))out.recipes=[];
+  if(!out.exercises||typeof out.exercises!=="object"||Array.isArray(out.exercises))out.exercises={};
+  for(const d of Object.keys(out.exercises)){
+    const list=Array.isArray(out.exercises[d])?out.exercises[d]:[];
+    out.exercises[d]=list.filter(e=>e&&e.name&&parseFloat(e.minutes)>0).map(e=>({
+      id:e.id||uid(),type:e.type||"other",name:String(e.name),
+      intensity:EX_INTENSITY[e.intensity]?e.intensity:"normal",
+      minutes:parseFloat(e.minutes),kcal:Math.max(0,Math.round(parseFloat(e.kcal)||0)),
+      mets:parseFloat(e.mets)||0,manual:!!e.manual}));
+    if(!out.exercises[d].length)delete out.exercises[d];
+  }
   out.recipes=out.recipes.filter(r=>r&&r.name&&Array.isArray(r.items)).map(r=>({
     id:r.id||uid(),name:String(r.name),servings:parseFloat(r.servings)>0?parseFloat(r.servings):1,
     items:r.items.filter(i=>i&&i.name).map(i=>({name:String(i.name),portion:i.portion||"1食分",
@@ -631,16 +695,21 @@ function renderToday(){
   document.querySelectorAll("[data-add]").forEach(b=>b.onclick=()=>openAdd(b.dataset.add));
   document.querySelectorAll("[data-copy]").forEach(b=>b.onclick=()=>copyYesterday(b.dataset.copy));
   document.querySelectorAll("[data-edit]").forEach(el=>el.onclick=()=>openEdit(el.dataset.edit));
+  renderExercise();
   /* 週間 */
-  let ks=0,ss=0,days=0,scDays=0;
+  let ks=0,ss=0,days=0,scDays=0,exDays=0,exMin=0,exKcal=0;
   for(let i=0;i<7;i++){
-    const dt=addDays(todayStr(),-i),tt=dayTotals(dt),s2=scoreOf(dt);
+    const dt=addDays(todayStr(),-i),tt=dayTotals(dt),s2=scoreOf(dt),ex=exerciseTotals(dt);
     if(tt.count>0){ks+=tt.kcal;days++;}
     if(s2){ss+=s2.total;scDays++;}
+    if(ex.count>0){exDays++;exMin+=ex.minutes;exKcal+=ex.kcal;}
   }
   $("wkKcal").textContent=days?Math.round(ks/days):"–";
   $("wkScore").textContent=scDays?Math.round(ss/scDays):"–";
   $("wkDays").textContent=days+" / 7";
+  $("wkExDays").textContent=exDays+" / 7";
+  $("wkExTime").textContent=exMin?fmtMinutes(exMin):"–";
+  $("wkExKcal").textContent=exKcal?Math.round(exKcal):"–";
 }
 function copyYesterday(meal){
   const src=dayEntries(addDays(curDate,-1)).filter(e=>e.meal===meal);
@@ -1031,6 +1100,149 @@ $("rDelete").onclick=()=>{
   db.recipes=db.recipes.filter(x=>x.id!==r.id);
   recipeDraft=null;
   save();closeModal("recipeModal");renderRecipeList();toast("レシピを削除したで");
+};
+
+/* 運動記録（記録と表示だけ。目標・スコアには反映しない） */
+function exerciseEntries(date){return db.exercises[date]||[];}
+function exerciseTotals(date){
+  const es=exerciseEntries(date);
+  return {count:es.length,
+    minutes:es.reduce((a,e)=>a+(parseFloat(e.minutes)||0),0),
+    kcal:es.reduce((a,e)=>a+(parseFloat(e.kcal)||0),0)};
+}
+function fmtMinutes(m){
+  m=Math.round(m);
+  return m>=60?Math.floor(m/60)+"時間"+(m%60?m%60+"分":""):m+"分";
+}
+function exTypeOf(key){return EXERCISES.find(x=>x[0]===key)||EXERCISES[EXERCISES.length-1];}
+function exMets(key,intensity){
+  const t=exTypeOf(key),idx=(EX_INTENSITY[intensity]||EX_INTENSITY.normal)[1];
+  return t[idx];
+}
+function exerciseWeight(){
+  const w=parseFloat(db.settings.weight);
+  if(w>0)return w;
+  const lw=latestWeight();
+  return lw>0?lw:null;
+}
+function estimateExerciseKcal(mets,minutes){
+  const w=exerciseWeight();
+  if(!w||!(minutes>0))return null;
+  return Math.round(mets*w*(minutes/60)*1.05);
+}
+function renderExercise(){
+  const es=exerciseEntries(curDate),tot=exerciseTotals(curDate);
+  $("exTotal").textContent=tot.count?fmtMinutes(tot.minutes)+"・"+Math.round(tot.kcal)+" kcal消費":"";
+  /* いつもの運動：過去の記録から頻度順にワンタップ追加 */
+  const freqMap={};
+  for(const d of Object.keys(db.exercises))for(const e of db.exercises[d]){
+    const k=[e.type,e.name,e.intensity,e.minutes,e.kcal,e.mets,e.manual?1:0].join("|");
+    if(!freqMap[k])freqMap[k]={count:0,entry:e};
+    freqMap[k].count++;
+  }
+  const quick=Object.values(freqMap).sort((a,b)=>b.count-a.count).slice(0,6);
+  $("exerciseQuick").innerHTML=quick.length?
+    '<label>いつもの運動（タップで同じ内容を追加）</label><div class="chips">'+
+    quick.map((q,i)=>{const e=q.entry;
+      return '<button class="chip" data-exquick="'+i+'">'+esc(exTypeOf(e.type)[2]+" "+e.name)+
+        '（'+EX_INTENSITY[e.intensity][0]+'・'+fmtMinutes(e.minutes)+'・'+Math.round(e.kcal)+'kcal）</button>';}).join("")+"</div>":"";
+  $("exerciseQuick").querySelectorAll("[data-exquick]").forEach(b=>b.onclick=()=>{
+    const src=quick[+b.dataset.exquick].entry;
+    if(!db.exercises[curDate])db.exercises[curDate]=[];
+    db.exercises[curDate].push(Object.assign({},src,{id:uid()}));
+    save();renderToday();toast(src.name+"を記録したで。ええやん");
+  });
+  $("exerciseList").innerHTML=es.length?es.map(e=>
+    '<div class="entry" data-exedit="'+e.id+'"><div><div class="nm">'+esc(exTypeOf(e.type)[2]+" "+e.name)+'</div>'+
+    '<div class="sub">'+EX_INTENSITY[e.intensity][0]+'・'+fmtMinutes(e.minutes)+
+    (e.mets?'｜'+e.mets+' METs':'')+(e.manual?'｜手入力':'')+'</div></div>'+
+    '<div class="kc">-'+Math.round(e.kcal)+' kcal</div></div>').join("")
+    :'<div class="empty">まだ運動の記録が無いな。下のボタンから足してな。クライミングも選べるで。</div>';
+  $("exerciseList").querySelectorAll("[data-exedit]").forEach(el=>el.onclick=()=>openExercise(el.dataset.exedit));
+  const intake=Math.round(dayTotals(curDate).kcal);
+  $("exerciseNet").innerHTML=tot.count?
+    '<div class="exsummary"><span>摂取 '+intake+' − 消費 '+Math.round(tot.kcal)+'</span>'+
+    '<b>差し引き '+(intake-Math.round(tot.kcal))+' kcal</b></div>'+
+    '<p class="note">差し引きは表示だけやで。目標カロリーと栄養スコアには反映してへん。</p>':"";
+}
+function updateExercisePreview(){
+  const key=$("exType").value;
+  $("exCustomWrap").classList.toggle("hidden",key!=="other");
+  segSet("exIntensitySeg",exIntensity,"i");
+  const minutes=parseFloat($("exMinutes").value);
+  const mets=exMets(key,exIntensity);
+  const w=exerciseWeight();
+  const est=estimateExerciseKcal(mets,minutes);
+  if(!w){
+    $("exEstimate").innerHTML="体重がまだ入ってへんから、消費カロリーを推定できへんねん。"+
+      "設定タブの現在の体重か、体重タブで体重を入れるか、下の欄に消費kcalを手入力してな。"+
+      "<br>この運動は約 "+mets+" METs やで。";
+  }else if(!(minutes>0)){
+    $("exEstimate").innerHTML="時間を分で入れてな。体重 "+w+"kg・約 "+mets+" METs で推定するで。";
+  }else{
+    $("exEstimate").innerHTML="<b>推定消費：約 "+est+" kcal</b>"+
+      "（"+mets+" METs × 体重"+w+"kg × "+fmtMinutes(minutes)+" × 1.05）";
+  }
+  $("exManualKcal").placeholder=est!==null?("空欄なら推定の約"+est+"kcalを使う"):"消費kcalを手入力してな";
+}
+function openExercise(id){
+  const e=id?exerciseEntries(curDate).find(x=>x.id===id):null;
+  exEditId=e?e.id:null;
+  exIntensity=e?e.intensity:"normal";
+  $("exTitle").textContent=e?"運動を編集":"運動を記録";
+  $("exType").value=e?e.type:"climbing";
+  $("exCustomName").value=e&&e.type==="other"?e.name:"";
+  $("exMinutes").value=e?e.minutes:60;
+  $("exManualKcal").value=e&&e.manual?e.kcal:"";
+  $("exSave").textContent=e?"変更を保存する":"記録する";
+  $("exDelete").classList.toggle("hidden",!e);
+  updateExercisePreview();
+  openModal("exerciseModal");
+}
+$("exType").innerHTML=EXERCISES.map(x=>'<option value="'+x[0]+'">'+x[2]+" "+x[1]+'</option>').join("");
+$("openExercise").onclick=()=>openExercise(null);
+$("exType").addEventListener("change",updateExercisePreview);
+document.querySelectorAll("#exIntensitySeg button").forEach(b=>b.onclick=()=>{
+  exIntensity=b.dataset.i;updateExercisePreview();});
+$("exMinutes").addEventListener("input",updateExercisePreview);
+$("exMinutes").addEventListener("focus",()=>setTimeout(()=>$("exMinutes").select(),50));
+$("exSave").onclick=()=>{
+  const key=$("exType").value;
+  const minutes=parseFloat($("exMinutes").value);
+  if(!(minutes>0)||minutes>1440){toast("時間は1〜1440分で入れてな");return;}
+  const name=key==="other"?($("exCustomName").value.trim()||"その他"):exTypeOf(key)[1];
+  const mets=exMets(key,exIntensity);
+  const manualRaw=$("exManualKcal").value.trim();
+  let kcal,manual=false;
+  if(manualRaw!==""){
+    kcal=parseFloat(manualRaw);
+    if(isNaN(kcal)||kcal<0){toast("消費カロリーは0以上の数字で入れてな");return;}
+    kcal=Math.round(kcal);manual=true;
+  }else{
+    kcal=estimateExerciseKcal(mets,minutes);
+    if(kcal===null){toast("体重が無いから推定できへん。消費kcalを手入力してな");return;}
+  }
+  if(!db.exercises[curDate])db.exercises[curDate]=[];
+  const rec={id:exEditId||uid(),type:key,name,intensity:exIntensity,
+    minutes:Math.round(minutes*10)/10,kcal,mets,manual};
+  if(exEditId){
+    const idx=db.exercises[curDate].findIndex(x=>x.id===exEditId);
+    if(idx>=0)db.exercises[curDate][idx]=rec;else db.exercises[curDate].push(rec);
+    toast("変更を保存したで");
+  }else{
+    db.exercises[curDate].push(rec);
+    toast(name+"を記録したで。ええやん");
+  }
+  exEditId=null;
+  save();closeModal("exerciseModal");renderToday();
+};
+$("exDelete").onclick=()=>{
+  if(!exEditId)return;
+  if(!confirm("この運動記録を削除してええ？"))return;
+  db.exercises[curDate]=exerciseEntries(curDate).filter(x=>x.id!==exEditId);
+  if(!db.exercises[curDate].length)delete db.exercises[curDate];
+  exEditId=null;
+  save();closeModal("exerciseModal");renderToday();toast("削除したで");
 };
 
 /* 日付移動・タブ */
