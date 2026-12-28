@@ -72,9 +72,10 @@ label{font-size:13px;color:var(--muted);display:block;margin:12px 0 5px}
 .seg{display:flex;gap:6px;margin:10px 0}
 .seg button{flex:1;padding:10px 4px;border-radius:999px;border:1px solid var(--line);background:#fff;font-size:14px;cursor:pointer}
 .seg button.on{background:var(--pink);color:#fff;border-color:var(--pink);font-weight:700}
-.stepper{display:flex;align-items:center;gap:14px;justify-content:center;margin:14px 0}
-.stepper button{width:46px;height:46px;border-radius:50%;border:1px solid var(--pink2);background:var(--pinkbg);font-size:22px;cursor:pointer}
-.stepper b{font-size:22px;min-width:90px;text-align:center}
+.qtyinput{display:flex;align-items:center;gap:8px;justify-content:center;margin:14px 0}
+.qtyinput .times{font-size:24px;font-weight:700;color:var(--muted)}
+.qtyinput input{width:150px;padding:14px 10px;border:2px solid var(--pink2);border-radius:14px;font-size:26px;font-weight:700;text-align:center;background:var(--pinkbg);color:var(--ink)}
+.qtyinput .hint{font-size:15px;color:var(--muted);min-width:64px}
 .primary{width:100%;background:var(--pink);color:#fff;border:none;border-radius:999px;padding:14px;font-size:16px;font-weight:700;cursor:pointer;margin-top:14px}
 .danger{width:100%;background:#fff;color:var(--red);border:1px solid #f0c4c2;border-radius:999px;padding:12px;font-size:15px;cursor:pointer;margin-top:10px}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -92,9 +93,11 @@ canvas#wgraph{width:100%;height:240px;display:block}
 .badge.mine{background:var(--pinkbg);color:var(--pink);border-color:var(--pink2)}
 .ritem{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 2px;border-bottom:1px solid #fbeef2}
 .ritem .sub{color:var(--muted);font-size:12px;margin-top:2px}
-.ministep{display:flex;align-items:center;gap:6px;flex:none}
-.ministep button{width:34px;height:34px;border-radius:50%;border:1px solid var(--pink2);background:var(--pinkbg);font-size:17px;cursor:pointer}
-.ministep b{min-width:52px;text-align:center;font-size:14px}
+.qtymini{display:flex;align-items:center;gap:6px;flex:none}
+.qtymini .times{font-size:16px;font-weight:700;color:var(--muted)}
+.qtymini input{width:82px;height:48px;padding:8px 6px;border:2px solid var(--pink2);border-radius:12px;font-size:19px;font-weight:700;text-align:center;background:var(--pinkbg);color:var(--ink)}
+.qtymini .hint{font-size:12px;color:var(--muted);min-width:40px}
+.qtymini button{width:36px;height:36px;border-radius:50%;border:1px solid var(--pink2);background:#fff;font-size:17px;cursor:pointer;flex:none}
 .rowbtns{display:flex;gap:8px;margin-top:10px}
 .rowbtns button{flex:1}
 .totalbox{background:var(--pinkbg);border:1px dashed var(--pink2);border-radius:14px;padding:12px 14px;margin-top:12px;font-size:14px;line-height:1.8}
@@ -248,13 +251,11 @@ canvas#wgraph{width:100%;height:240px;display:block}
     <div class="seg" id="qtyMealSeg">
       <button data-m="breakfast">朝</button><button data-m="lunch">昼</button><button data-m="dinner">晩</button><button data-m="snack">間食</button>
     </div>
-    <div class="stepper">
-      <button id="qtyMinus">−</button><b id="qtyVal">×1</b><button id="qtyPlus">＋</button>
+    <label for="qtyVal" style="text-align:center">分量（基準量に対する倍率。0.5＝半分、2＝2個分）</label>
+    <div class="qtyinput">
+      <span class="times">×</span><input type="number" id="qtyVal" value="1" step="0.1" min="0.1" max="10" inputmode="decimal" aria-label="分量（倍率）"><span class="hint" id="qtyMultHint"></span>
     </div>
     <p class="note" id="qtyHint" style="text-align:center"></p>
-    <div class="chips" style="justify-content:center">
-      <button class="chip" data-q="0.5">0.5（半分）</button><button class="chip" data-q="1">1</button><button class="chip" data-q="1.5">1.5</button><button class="chip" data-q="2">2</button><button class="chip" data-q="3">3</button>
-    </div>
     <p class="note" id="qtyNutri" style="text-align:center"></p>
     <button class="primary" id="qtySave">追加する</button>
     <button class="danger hidden" id="qtyDelete">この記録を削除する</button>
@@ -287,12 +288,12 @@ canvas#wgraph{width:100%;height:240px;display:block}
   <div class="sheet">
     <h2><span id="rTitle">レシピを作る</span><button class="close" data-close="recipeModal">×</button></h2>
     <label>レシピ名</label><input type="text" id="rName" placeholder="例：鶏むね野菜炒め">
-    <label>何人前できる？</label>
-    <input type="number" id="rServings" step="0.5" min="0.5" max="20" value="1" inputmode="decimal">
+    <label for="rServings">何人前できる？（数字で入力。例：2、1.5）</label>
+    <input type="number" id="rServings" step="0.1" min="0.1" max="20" value="1" inputmode="decimal">
     <label>材料を検索して追加</label>
     <input type="text" id="rSearch" placeholder="材料名で検索（例：鶏むね、キャベツ、卵）">
     <div id="rResults"></div>
-    <label>材料（量は基準量に対する倍率。0.5＝半分、2＝2個分）</label>
+    <label>材料（分量は数字で入力。基準量に対する倍率で、0.5＝半分、2＝2個分）</label>
     <div id="rItems"></div>
     <div class="totalbox" id="rTotals"></div>
     <button class="primary" id="rSave">レシピを保存する</button>
@@ -497,6 +498,17 @@ function parseDate(s){const[a,b,c]=s.split("-").map(Number);return new Date(a,b-
 function addDays(s,n){const d=parseDate(s);d.setDate(d.getDate()+n);return fmt(d);}
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7);}
 function r1(n){return Math.round(n*10)/10;}
+/* 分量の数字入力：空欄・不正値→1、0以下→最小値、上限超え→上限に補正する */
+function fixQty(v,min,max){
+  const n=parseFloat(v);
+  if(!isFinite(n))return 1;
+  if(n<=0)return min;
+  return Math.min(max,Math.round(n*1000)/1000);
+}
+function qtyOrNull(v){
+  const n=parseFloat(v);
+  return isFinite(n)&&n>0?n:null;
+}
 function toast(msg){const t=$("toast");t.textContent=msg;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",2200);}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 
@@ -751,7 +763,8 @@ document.querySelectorAll("#mealSeg button").forEach(b=>b.onclick=()=>{addMeal=b
 $("foodSearch").addEventListener("input",renderResults);
 
 function openQty(food,meal,mult,id){
-  qtyFood=food;qtyMeal=meal;qtyMult=mult;editId=id;
+  qtyFood=food;qtyMeal=meal;qtyMult=fixQty(mult,0.1,10);editId=id;
+  $("qtyVal").value=qtyMult;
   $("qtyName").textContent=food.name;
   $("qtyBase").textContent="基準量＝"+food.portion+"で "+food.kcal+"kcal｜P "+food.p+"g F "+food.f+"g C "+food.c+"g（量はこの基準量に対する倍率やで）";
   segSet("qtyMealSeg",meal,"m");
@@ -768,18 +781,28 @@ function multHint(m){
   return "";
 }
 function renderQty(){
-  $("qtyVal").textContent="×"+r1(qtyMult)+multHint(qtyMult);
-  $("qtyHint").textContent=qtyFood?("＝ "+qtyFood.portion+" の ×"+r1(qtyMult)+
+  $("qtyMultHint").textContent=multHint(qtyMult);
+  $("qtyHint").textContent=qtyFood?("＝ "+qtyFood.portion+" の ×"+qtyMult+
     (qtyMult===0.5?"（半分）":qtyMult<1?"（"+Math.round(qtyMult*100)+"%）":"")):"";
   const f=qtyFood;
   $("qtyNutri").textContent=Math.round(f.kcal*qtyMult)+"kcal｜P "+r1(f.p*qtyMult)+"g F "+r1(f.f*qtyMult)+
     "g C "+r1(f.c*qtyMult)+"g 食物繊維 "+r1(f.fiber*qtyMult)+"g 塩分 "+r1(f.salt*qtyMult)+"g";
 }
-$("qtyMinus").onclick=()=>{qtyMult=Math.max(0.1,r1(qtyMult-0.1));renderQty();};
-$("qtyPlus").onclick=()=>{qtyMult=Math.min(10,r1(qtyMult+0.1));renderQty();};
-document.querySelectorAll("[data-q]").forEach(b=>b.onclick=()=>{qtyMult=parseFloat(b.dataset.q);renderQty();});
+$("qtyVal").addEventListener("input",()=>{
+  const n=qtyOrNull($("qtyVal").value);
+  if(n!==null)qtyMult=Math.min(10,n);
+  renderQty();
+});
+$("qtyVal").addEventListener("blur",()=>{
+  qtyMult=fixQty($("qtyVal").value,0.1,10);
+  $("qtyVal").value=qtyMult;
+  renderQty();
+});
+$("qtyVal").addEventListener("focus",()=>setTimeout(()=>$("qtyVal").select(),50));
 document.querySelectorAll("#qtyMealSeg button").forEach(b=>b.onclick=()=>{qtyMeal=b.dataset.m;segSet("qtyMealSeg",qtyMeal,"m");});
 $("qtySave").onclick=()=>{
+  qtyMult=fixQty($("qtyVal").value,0.1,10);
+  $("qtyVal").value=qtyMult;
   if(!db.meals[curDate])db.meals[curDate]=[];
   if(editId){
     const e=db.meals[curDate].find(x=>x.id===editId);
@@ -910,7 +933,16 @@ $("openRecipe").onclick=()=>openRecipe(null);
 $("rCancel").onclick=()=>{recipeDraft=null;closeModal("recipeModal");};
 $("rSearch").addEventListener("input",renderRecipeResults);
 $("rServings").addEventListener("input",()=>{
-  if(recipeDraft)recipeDraft.servings=parseFloat($("rServings").value)||1;
+  if(recipeDraft){
+    const n=qtyOrNull($("rServings").value);
+    if(n!==null)recipeDraft.servings=Math.min(20,n);
+  }
+  renderRecipeTotals();
+});
+$("rServings").addEventListener("blur",()=>{
+  const sv=fixQty($("rServings").value,0.1,20);
+  $("rServings").value=sv;
+  if(recipeDraft)recipeDraft.servings=sv;
   renderRecipeTotals();
 });
 function renderRecipeResults(){
@@ -931,15 +963,38 @@ function renderRecipeDraft(){
   $("rItems").innerHTML=recipeDraft.items.length?recipeDraft.items.map((i,idx)=>{
     const f=resolveItem(i);
     return '<div class="ritem"><div><div style="font-weight:600">'+esc(i.name)+'</div>'+
-      '<div class="sub">'+esc(f.portion)+'｜'+Math.round(f.kcal*i.mult)+'kcal</div></div>'+
-      '<div class="ministep"><button data-rminus="'+idx+'">−</button><b>×'+r1(i.mult)+multHint(i.mult)+'</b>'+
-      '<button data-rplus="'+idx+'">＋</button>'+
+      '<div class="sub">'+esc(f.portion)+'｜<span data-rkcal="'+idx+'">'+Math.round(f.kcal*i.mult)+'</span>kcal</div></div>'+
+      '<div class="qtymini"><span class="times">×</span>'+
+      '<input type="number" data-rmult="'+idx+'" value="'+i.mult+'" step="0.1" min="0.1" max="10" inputmode="decimal" aria-label="'+esc(i.name)+'の分量（倍率）">'+
+      '<span class="hint" data-rhint="'+idx+'">'+multHint(i.mult)+'</span>'+
       '<button data-rremove="'+idx+'" aria-label="材料を外す">×</button></div></div>';
   }).join(""):'<div class="empty">材料がまだ無いな。上の検索から足してな。</div>';
-  $("rItems").querySelectorAll("[data-rminus]").forEach(b=>b.onclick=()=>{
-    const i=recipeDraft.items[+b.dataset.rminus];i.mult=Math.max(0.1,r1(i.mult-0.1));renderRecipeDraft();});
-  $("rItems").querySelectorAll("[data-rplus]").forEach(b=>b.onclick=()=>{
-    const i=recipeDraft.items[+b.dataset.rplus];i.mult=Math.min(10,r1(i.mult+0.1));renderRecipeDraft();});
+  $("rItems").querySelectorAll("[data-rmult]").forEach(inp=>{
+    const idx=+inp.dataset.rmult;
+    inp.addEventListener("focus",()=>setTimeout(()=>{inp.select();inp.scrollIntoView({block:"center",behavior:"smooth"});},300));
+    inp.addEventListener("input",()=>{
+      const i=recipeDraft.items[idx];if(!i)return;
+      const n=qtyOrNull(inp.value);
+      if(n!==null)i.mult=Math.min(10,n);
+      const f=resolveItem(i);
+      const kc=$("rItems").querySelector('[data-rkcal="'+idx+'"]');
+      if(kc)kc.textContent=Math.round(f.kcal*i.mult);
+      const hint=$("rItems").querySelector('[data-rhint="'+idx+'"]');
+      if(hint)hint.textContent=multHint(i.mult);
+      renderRecipeTotals();
+    });
+    inp.addEventListener("blur",()=>{
+      const i=recipeDraft.items[idx];if(!i)return;
+      i.mult=fixQty(inp.value,0.1,10);
+      inp.value=i.mult;
+      const f=resolveItem(i);
+      const kc=$("rItems").querySelector('[data-rkcal="'+idx+'"]');
+      if(kc)kc.textContent=Math.round(f.kcal*i.mult);
+      const hint=$("rItems").querySelector('[data-rhint="'+idx+'"]');
+      if(hint)hint.textContent=multHint(i.mult);
+      renderRecipeTotals();
+    });
+  });
   $("rItems").querySelectorAll("[data-rremove]").forEach(b=>b.onclick=()=>{
     recipeDraft.items.splice(+b.dataset.rremove,1);renderRecipeDraft();});
   renderRecipeTotals();
@@ -957,12 +1012,12 @@ function renderRecipeTotals(){
 $("rSave").onclick=()=>{
   if(!recipeDraft)return;
   const name=$("rName").value.trim();
-  const sv=parseFloat($("rServings").value);
+  const sv=fixQty($("rServings").value,0.1,20);
+  $("rServings").value=sv;
   if(!name){toast("レシピ名を入れてな");return;}
   if(!recipeDraft.items.length){toast("材料を1つ以上足してな");return;}
-  if(!(sv>0)){toast("何人前か入れてな");return;}
-  const rec={id:recipeDraft.id||uid(),name,servings:Math.min(20,sv),
-    items:recipeDraft.items.map(i=>Object.assign({},i))};
+  const rec={id:recipeDraft.id||uid(),name,servings:sv,
+    items:recipeDraft.items.map(i=>Object.assign({},i,{mult:fixQty(i.mult,0.1,10)}))};
   const idx=db.recipes.findIndex(r=>r.id===rec.id);
   if(idx>=0)db.recipes[idx]=rec;else db.recipes.push(rec);
   recipeDraft=null;
