@@ -136,6 +136,10 @@ canvas#wgraph{width:100%;height:240px;display:block}
 .totalbox{background:#eff6ff;border:1px dashed #60a5fa;border-radius:14px;padding:12px 14px;margin-top:12px;font-size:14px;line-height:1.8}
 .exsummary{display:flex;justify-content:space-between;gap:10px;background:#eff6ff;border:1px dashed #38bdf8;border-radius:14px;padding:12px 14px;margin:10px 0;font-size:14px}
 .exsummary b{color:#0369a1}
+.netbox{background:#fff7ed;border:1px dashed #fb923c;border-radius:14px;padding:12px 14px;margin-top:12px;font-size:14px;line-height:1.8}
+.netbox b{color:#c2410c}
+.netbox .netformula{font-weight:700}
+.netbox .netbreak{font-size:12px;color:var(--muted)}
 </style>
 </head>
 <body>
@@ -166,6 +170,7 @@ canvas#wgraph{width:100%;height:240px;display:block}
           <div class="note" id="kcalLeft"></div>
         </div>
       </div>
+      <div id="netBox"></div>
       <div class="pfc" id="pfcArea"></div>
       <div class="advice" id="advice" style="margin-top:12px"></div>
       <details><summary>スコアの内訳を見る</summary><div class="breakdown" id="breakdown"></div></details>
@@ -190,6 +195,10 @@ canvas#wgraph{width:100%;height:240px;display:block}
         <div class="box"><b id="wkExDays">–</b><span>運動した日数</span></div>
         <div class="box"><b id="wkExTime">–</b><span>運動 合計時間</span></div>
         <div class="box"><b id="wkExKcal">–</b><span>運動 合計消費kcal</span></div>
+      </div>
+      <div class="summary" style="margin-top:10px;grid-template-columns:repeat(2,1fr)">
+        <div class="box"><b id="wkDit">–</b><span>平均 食事誘発性熱産生（概算）kcal/日</span></div>
+        <div class="box"><b id="wkNet">–</b><span>平均 差し引き kcal/日</span></div>
       </div>
     </div>
   </section>
@@ -616,6 +625,21 @@ function dayTotals(date){
   }
   return t;
 }
+/* 食事誘発性熱産生（DIT）概算：表示のみ。目標・スコアには反映しない。
+   割合は一般に言われる範囲（たんぱく質20-30%・炭水化物5-10%・脂質0-3%）の中央値。
+   食物繊維は炭水化物に含まれる前提で二重計算しない。保存せず毎回計算する。 */
+const DIT_RATES={protein:0.25,carb:0.075,fat:0.015};
+function ditOfTotals(t){
+  return t.p*4*DIT_RATES.protein + t.c*4*DIT_RATES.carb + t.f*9*DIT_RATES.fat;
+}
+function ditOf(date,meal){
+  const t={p:0,f:0,c:0};
+  for(const e of dayEntries(date)){
+    if(meal&&e.meal!==meal)continue;
+    t.p+=e.p*e.mult;t.f+=e.f*e.mult;t.c+=e.c*e.mult;
+  }
+  return ditOfTotals(t);
+}
 function scoreOf(date){
   const t=dayTotals(date),g=targets();
   if(t.count===0)return null;
@@ -680,6 +704,14 @@ function renderToday(){
   const left=g.kcal-t.kcal;
   $("kcalLeft").textContent=t.count===0?"目標 "+g.kcal+"kcal。まずは記録からやで":
     left>=0?"あと "+Math.round(left)+"kcal 食べられるで":"目標を "+Math.round(-left)+"kcal 超えとるで";
+  /* 差し引き：摂取 − 運動消費 − DIT概算（表示のみ、スコア・目標はそのまま） */
+  const dit=ditOfTotals(t),exKcalToday=exerciseTotals(curDate).kcal;
+  const net=Math.round(t.kcal)-Math.round(exKcalToday)-Math.round(dit);
+  const ditByMeal=MEALS.map(([key,label])=>label.replace("ごはん","")+" "+Math.round(ditOf(curDate,key))).join("・");
+  $("netBox").innerHTML='<div class="netbox"><div class="netformula">摂取 '+Math.round(t.kcal)+' − 運動 '+Math.round(exKcalToday)+
+    ' − 食事誘発性熱産生（概算）'+Math.round(dit)+' ＝ <b>差し引き '+net+' kcal</b></div>'+
+    (t.count>0?'<div class="netbreak">DIT内訳：'+ditByMeal+' kcal</div>':'')+
+    '<div class="netbreak">DITはたんぱく質25%・炭水化物7.5%・脂質1.5%で概算。表示だけで、目標とスコアには反映してへんで。</div></div>';
   const rows=[
     ["たんぱく質",t.p,g.protein,"protein"],["脂質",t.f,g.fat,"fat"],
     ["炭水化物",t.c,g.carb,"carb"],["食物繊維",t.fiber,g.fiber,"fiber"],["塩分",t.salt,g.salt,"salt"]
@@ -713,10 +745,10 @@ function renderToday(){
   document.querySelectorAll("[data-edit]").forEach(el=>el.onclick=()=>openEdit(el.dataset.edit));
   renderExercise();
   /* 週間 */
-  let ks=0,ss=0,days=0,scDays=0,exDays=0,exMin=0,exKcal=0;
+  let ks=0,ss=0,days=0,scDays=0,exDays=0,exMin=0,exKcal=0,ditSum=0,netSum=0;
   for(let i=0;i<7;i++){
     const dt=addDays(todayStr(),-i),tt=dayTotals(dt),s2=scoreOf(dt),ex=exerciseTotals(dt);
-    if(tt.count>0){ks+=tt.kcal;days++;}
+    if(tt.count>0){ks+=tt.kcal;days++;const dDit=ditOfTotals(tt);ditSum+=dDit;netSum+=tt.kcal-ex.kcal-dDit;}
     if(s2){ss+=s2.total;scDays++;}
     if(ex.count>0){exDays++;exMin+=ex.minutes;exKcal+=ex.kcal;}
   }
@@ -726,6 +758,8 @@ function renderToday(){
   $("wkExDays").textContent=exDays+" / 7";
   $("wkExTime").textContent=exMin?fmtMinutes(exMin):"–";
   $("wkExKcal").textContent=exKcal?Math.round(exKcal):"–";
+  $("wkDit").textContent=days?Math.round(ditSum/days):"–";
+  $("wkNet").textContent=days?Math.round(netSum/days):"–";
 }
 function copyYesterday(meal){
   const src=dayEntries(addDays(curDate,-1)).filter(e=>e.meal===meal);
@@ -1167,11 +1201,8 @@ function renderExercise(){
     '<div class="kc">'+(e.kcal>0?'-'+Math.round(e.kcal)+' kcal':'')+'</div></div>').join("")
     :'<div class="empty">まだ運動の記録が無いな。下のボタンから、運動名と時間・消費カロリーを入れてな。</div>';
   $("exerciseList").querySelectorAll("[data-exedit]").forEach(el=>el.onclick=()=>openExercise(el.dataset.exedit));
-  const intake=Math.round(dayTotals(curDate).kcal);
-  $("exerciseNet").innerHTML=tot.kcal>0?
-    '<div class="exsummary"><span>摂取 '+intake+' − 消費 '+Math.round(tot.kcal)+'</span>'+
-    '<b>差し引き '+(intake-Math.round(tot.kcal))+' kcal</b></div>'+
-    '<p class="note">差し引きは表示だけやで。目標カロリーと栄養スコアには反映してへん。</p>':"";
+  /* 差し引き（摂取−運動−DIT）はスコア表示の下のnetBoxに一本化 */
+  $("exerciseNet").innerHTML="";
 }
 function openExercise(id){
   const e=id?exerciseEntries(curDate).find(x=>x.id===id):null;
