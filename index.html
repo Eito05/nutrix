@@ -147,6 +147,8 @@ canvas#wgraph{width:100%;height:240px;display:block}
 .netbox.deficit .netresult{color:#dc2626}
 .netbox.surplus .netresult{color:#15803d}
 .netbox.even .netresult{color:#475569}
+.netbox.empty{background:#f8fafc;border:1px solid #cbd5e1;color:var(--muted)}
+.netbox .netguide{font-size:14px}
 </style>
 </head>
 <body>
@@ -727,16 +729,21 @@ function renderToday(){
   const left=g.kcal-t.kcal;
   $("kcalLeft").textContent=t.count===0?"目標 "+g.kcal+"kcal。まずは記録からやで":
     left>=0?"あと "+Math.round(left)+"kcal 食べられるで":"目標を "+Math.round(-left)+"kcal 超えとるで";
-  /* 差し引き：摂取 − 基礎代謝 − 運動消費 − DIT概算（表示のみ、スコア・目標はそのまま） */
-  const dit=ditOfTotals(t),exKcalToday=exerciseTotals(curDate).kcal,bmr=bmrKcal();
-  const net=Math.round(t.kcal)-bmr-Math.round(exKcalToday)-Math.round(dit);
-  const nl=netLabel(net);
-  const ditByMeal=MEALS.map(([key,label])=>label.replace("ごはん","")+" "+Math.round(ditOf(curDate,key))).join("・");
-  $("netBox").innerHTML='<div class="netbox '+nl.cls+'"><div class="netformula">摂取 '+Math.round(t.kcal)+' − 基礎代謝 '+bmr+
-    ' − 運動 '+Math.round(exKcalToday)+' − 食事誘発性熱産生（概算）'+Math.round(dit)+' ＝ '+(net>0?"+":"")+net+' kcal</div>'+
-    '<div class="netresult">'+nl.text+'</div>'+
-    (t.count>0?'<div class="netbreak">DIT内訳：'+ditByMeal+' kcal</div>':'')+
-    '<div class="netbreak">基礎代謝は設定で変えられるで。DITはたんぱく質25%・炭水化物7.5%・脂質1.5%で概算。表示だけで、目標とスコアには反映してへんで。</div></div>';
+  /* 差し引き：摂取 − 基礎代謝 − 運動消費 − DIT概算（表示のみ、スコア・目標はそのまま）
+     食事記録が無い日は基礎代謝だけ引いた赤字を出さず、案内文にする（運動のみの日も同じ）。 */
+  if(t.count===0){
+    $("netBox").innerHTML='<div class="netbox empty"><div class="netguide">食事を記録したら、基礎代謝と運動と食事誘発性熱産生を引いた赤字・黒字が出るで。</div></div>';
+  }else{
+    const dit=ditOfTotals(t),exKcalToday=exerciseTotals(curDate).kcal,bmr=bmrKcal();
+    const net=Math.round(t.kcal)-bmr-Math.round(exKcalToday)-Math.round(dit);
+    const nl=netLabel(net);
+    const ditByMeal=MEALS.map(([key,label])=>label.replace("ごはん","")+" "+Math.round(ditOf(curDate,key))).join("・");
+    $("netBox").innerHTML='<div class="netbox '+nl.cls+'"><div class="netformula">摂取 '+Math.round(t.kcal)+' − 基礎代謝 '+bmr+
+      ' − 運動 '+Math.round(exKcalToday)+' − 食事誘発性熱産生（概算）'+Math.round(dit)+' ＝ '+(net>0?"+":"")+net+' kcal</div>'+
+      '<div class="netresult">'+nl.text+'</div>'+
+      '<div class="netbreak">DIT内訳：'+ditByMeal+' kcal</div>'+
+      '<div class="netbreak">基礎代謝は設定で変えられるで。DITはたんぱく質25%・炭水化物7.5%・脂質1.5%で概算。表示だけで、目標とスコアには反映してへんで。</div></div>';
+  }
   const rows=[
     ["たんぱく質",t.p,g.protein,"protein"],["脂質",t.f,g.fat,"fat"],
     ["炭水化物",t.c,g.carb,"carb"],["食物繊維",t.fiber,g.fiber,"fiber"],["塩分",t.salt,g.salt,"salt"]
@@ -784,6 +791,8 @@ function renderToday(){
   $("wkExTime").textContent=exMin?fmtMinutes(exMin):"–";
   $("wkExKcal").textContent=exKcal?Math.round(exKcal):"–";
   $("wkDit").textContent=days?Math.round(ditSum/days):"–";
+  /* 平均赤字・黒字は食事記録のある日だけで平均する（未記録日は混ぜない） */
+  $("wkNetLabel").textContent=days?"平均 赤字・黒字（基礎代謝込み）/日（記録"+days+"日分）":"平均 赤字・黒字（基礎代謝込み）/日（記録なし）";
   if(days){
     const avgNet=netSum/days,wl=netLabel(avgNet);
     $("wkNet").textContent=wl.text.replace(" kcal","");
